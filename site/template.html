@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLEval policy search</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <nav aria-label="Sections"><b>RLEval</b><a href="#curves">Learning curves</a><a href="#final">Final scores</a><a href="#tuning">Tuning</a><a href="#method">Method</a><a href="https://github.com/mo42/RLEval">Code on GitHub</a></nav>
+  <div class="wrap">
+    <h1>__HEADLINE__</h1>
+    <p class="lede">__LEDE__</p>
+    <div class="hero">
+      <div class="runs">
+        <h3 id="heroNote"></h3>
+        <div id="runs"></div>
+      </div>
+      <figure class="stage" aria-label="Animated episodes before and after training">
+        <div class="tabs" id="tabs" role="group" aria-label="Task"></div>
+        <div class="lanes"><svg id="lanes" role="img" aria-label="Two episodes of the selected task: the untrained policy and the trained policy"></svg></div>
+        <p class="cap" id="cap"></p>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="curves"><div class="wrap">
+  <div class="head2"><h2>__CURVES_TITLE__</h2>
+  <p class="note">Normalised score of the deterministic policy after each update (0 = doing nothing, 1 = reference), against the training episodes used. Lines are the interquartile mean over __SEEDS__ seeds and __TASK_COUNT__ tasks; bands are 95% stratified bootstrap intervals.</p></div>
+  <ul class="legend" id="legend" style="margin-top:20px"></ul>
+  <div class="fig" id="curveAll"><svg role="img" aria-label="Learning curves of all four methods"></svg></div>
+  <div class="multi" id="multi"></div>
+  <details><summary>Show learning curves as a table</summary><div class="scroll" id="curveTable"></div></details>
+</div></section>
+
+<section class="band" id="final"><div class="wrap">
+  <div class="head2"><h2>__FINAL_TITLE__</h2>
+  <p class="note">__FINAL_LEADERS__Final normalised score, interquartile mean per task with 95% bootstrap intervals. Pooled over all tasks, the IQM drops the worst quarter of runs, so a method that fails one task completely can still look fine; the per-task columns show where.</p></div>
+  <div class="ivl" id="perWorld"></div>
+  <h3 style="margin-top:36px">Four aggregates over all tasks</h3>
+  <p class="note">The mean and the optimality gap (shortfall below 1, lower is better) count every run, including the failures.</p>
+  <div class="ivl" id="aggregates"></div>
+</div></section>
+
+<section class="band"><div class="wrap grid2">
+  <div>
+    <h2>Performance profiles</h2>
+    <p class="note">Share of runs (each task weighted equally) whose final score is above a threshold. A curve that stays high for longer is better everywhere, not just on average.</p>
+    <div class="fig" id="profile"><svg role="img" aria-label="Performance profiles"></svg></div>
+  </div>
+  <div>
+    <h2>__IMPROVEMENT_TITLE__</h2>
+    <p class="note">__IMPROVEMENT_NOTE__</p>
+    <div class="ivl" id="improvement"></div>
+  </div>
+</div></section>
+
+<section class="band" id="tuning"><div class="wrap">
+  <div class="head2"><h2>__TUNING_TITLE__</h2>
+  <p class="note">Every method got the same tuning budget: __VARIANTS__ settings of its two main hyperparameters, each run on __TUNING_SEEDS__ separate tuning seeds and scored by the IQM of the area under the learning curve over all tasks. The outlined setting was then evaluated on __SEEDS__ fresh seeds. __TUNING_COUNTS__Values near the best across the grid mean the method is easy to set up.</p></div>
+  <div class="heat" id="heat"></div>
+</div></section>
+
+<section class="band" id="method"><div class="wrap">
+  <h2>How the comparison is made</h2>
+  <div class="method">
+    <div>
+      <h3>Protocol</h3>
+      <ul>
+        <li>Policies linear in their parameters, a = θᵀφ(s), all starting from θ = 0. For the swing-ups φ(s) adds 128 random Fourier features to the state; elsewhere φ(s) = s.</li>
+        <li>__UPDATES__ updates of 20 training rollouts each (21 for finite differences).</li>
+        <li>After every update, __EVAL_EPISODES__ evaluation episodes of the noise-free policy; all methods see the same evaluation episodes for a given seed (common random numbers).</li>
+        <li>Hyperparameters tuned on separate seeds, results reported on __SEEDS__ fresh seeds per task.</li>
+        <li>Interquartile mean, stratified bootstrap with __BOOTSTRAP__ resamples, performance profiles and probability of improvement, following Agarwal et al. (2021).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Tasks</h3>
+      <ul>
+        <li><b>Pendulum</b>: swing up and hold a pendulum with a weak motor, as Gymnasium's Pendulum-v1.</li>
+        <li><b>Acrobot</b>: swing the tip of a two-link arm above the bar, motor at the elbow only (Sutton 1996; Acrobot-v1 with a continuous torque).</li>
+        <li><b>Cart-pole swing-up</b>: swing the pole up from hanging and balance it, as in the DeepMind Control Suite.</li>
+        <li><b>Mountain car</b>: rock an underpowered car out of a valley; −1 per step until the top.</li>
+        <li><b>Double pole</b>: balance poles of 1 m and 0.1 m on one cart (Wieland 1991).</li>
+      </ul>
+      <p class="note" style="margin-top:10px">Score 0 is the do-nothing policy θ = 0. Score 1 is the maximum return (double pole) or the best policy of the same form found by a long cross-entropy search (300 updates of 50 rollouts, three restarts), re-evaluated on fresh episodes. A trained run that beats that search scores above 1.</p>
+    </div>
+    <div>
+      <h3>Methods</h3>
+      <ul>
+        <li><b>Finite differences</b>: regress return changes on random parameter perturbations.</li>
+        <li><b>REINFORCE</b>: likelihood-ratio gradient with the variance-minimising baseline.</li>
+        <li><b>PoWER</b>: return-weighted average of parameter explorations, reusing the best rollouts (Kober &amp; Peters 2009).</li>
+        <li><b>Cross-entropy</b>: refit a Gaussian search distribution to the best candidates (Szita &amp; Lőrincz 2006).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="codehead"><h3 style="margin:0">Run it yourself</h3><button class="ctl" id="copy" type="button" style="margin:0">Copy</button></div>
+  <pre id="code">git clone https://github.com/mo42/RLEval.git &amp;&amp; cd RLEval
+cmake -S . -B build &amp;&amp; cmake --build build
+build/rleval --out site/results.json   # about 7 minutes on 8 cores
+python3 site/build.py                  # writes the page to site/dist/</pre>
+</div></section>
+
+<footer class="band"><div class="wrap">RLEval is a C++20 library with Eigen as its only dependency. Every number and claim on this page is computed from site/results.json; rerunning the benchmark with the same seeds reproduces it exactly.</div></footer>
+
+<div id="tip" role="status" aria-live="polite"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

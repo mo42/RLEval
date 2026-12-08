@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.18)
 project(RLEval LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -22,15 +22,21 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
   )
 endif()
 
-# Eigen: use the git submodule if it is checked out, else a system install.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/eigen/Eigen/Core")
+# Eigen: a system installation if there is one, else download Eigen 3.4.0.
+# No version in find_package: Eigen 3.3, 3.4 and 5.x all work, but Eigen's
+# version file only accepts requests with the same major version.
+find_package(Eigen3 QUIET NO_MODULE)
+if(NOT TARGET Eigen3::Eigen)
+  include(FetchContent)
+  FetchContent_Declare(eigen
+    URL https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz
+    URL_HASH SHA256=8586084f71f9bde545ee7fa6d00288b264a2b7ac3607b974e54d13e7162c1c72
+    # Header-only: use the sources without running Eigen's own CMake files.
+    SOURCE_SUBDIR do-not-configure)
+  FetchContent_MakeAvailable(eigen)
   add_library(Eigen3::Eigen INTERFACE IMPORTED)
-  target_include_directories(Eigen3::Eigen SYSTEM INTERFACE
-    "${CMAKE_CURRENT_SOURCE_DIR}/eigen")
-else()
-  # No version: Eigen 3.3, 3.4 and 5.x all work, but Eigen's version file
-  # only accepts requests with the same major version.
-  find_package(Eigen3 REQUIRED NO_MODULE)
+  target_include_directories(Eigen3::Eigen SYSTEM INTERFACE "${eigen_SOURCE_DIR}")
+  message(STATUS "Using Eigen 3.4.0 from ${eigen_SOURCE_DIR}")
 endif()
 
 find_package(Threads REQUIRED)
@@ -53,6 +59,12 @@ target_link_libraries(rleval_core
 
 add_executable(rleval apps/rleval.cpp)
 target_link_libraries(rleval PRIVATE rleval_core rleval_warnings)
+
+option(RLEVAL_BUILD_EXAMPLES "Build the examples" ON)
+if(RLEVAL_BUILD_EXAMPLES)
+  add_executable(Quickstart examples/Quickstart.cpp)
+  target_link_libraries(Quickstart PRIVATE rleval_core rleval_warnings)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

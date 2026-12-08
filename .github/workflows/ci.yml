@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories yet, so check
+      # out with plain git into a SHA-256 repository.
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+      - name: Configure
+        run: cmake -S . -B build -DRLEVAL_WERROR=ON -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+      - name: Build
+        run: cmake --build build -j
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Example
+        run: build/Quickstart
+      - name: Benchmark smoke run
+        run: build/rleval --quick --out quick.json
+      - name: Results page
+        run: python3 site/build.py quick.json site-preview
+
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories yet, so check
+      # out with plain git into a SHA-256 repository.
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+      - name: Install clang-format
+        run: pipx install clang-format==23.1.5
+      - name: clang-format
+        run: clang-format --dry-run --Werror include/rleval/*.h include/rleval/*/*.h src/*.cpp apps/*.cpp tests/*.cpp examples/*.cpp

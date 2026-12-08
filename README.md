@@ -1,10 +1,14 @@
 # RLEval
-RLEval is a small C++20 library of classic **policy search** methods for
-linear policies, together with an evaluation protocol that reports
-uncertainty instead of single lucky runs.
+[![CI](https://github.com/mo42/RLEval/actions/workflows/ci.yml/badge.svg)](https://github.com/mo42/RLEval/actions/workflows/ci.yml)
 
-It started in 2016 as a playground next to a reinforcement learning course
-and is now focused on two things:
+RLEval is a small C++20 framework for **learning about policy search and how
+to evaluate it**: four classic algorithms, five familiar control tasks and
+an evaluation protocol that reports uncertainty instead of single lucky
+runs. The code is meant to be read: every algorithm and task fits on a page
+or two, and Eigen is the only dependency.
+
+It started in 2016 as a playground next to a reinforcement learning course.
+It covers two things:
 
 1. **Policy search for policies linear in their parameters**, `a = θᵀφ(s)`:
    finite differences, REINFORCE, PoWER and the cross-entropy method, each
@@ -36,14 +40,31 @@ that beats the search scores above 1. The results page shows learning
 curves, per-seed results, animations of trained policies and the tuning
 grids.
 
+## Quickstart
+```cpp
+#include <rleval/Rollout.h>
+#include <rleval/algorithms/Power.h>
+#include <rleval/worlds/Acrobot.h>
+
+rleval::Acrobot world;
+rleval::Rng rng(42);
+rleval::Power power(world.stateDimension()); // policy a = θᵀs, θ = 0
+for (int i = 0; i < 50; ++i)
+  power.update(world, rng); // 20 rollouts per update
+double score = rleval::evaluate(world, power.parameters(), 20, rng);
+```
+
+[`examples/Quickstart.cpp`](examples/Quickstart.cpp) runs this and also
+defines a world of its own in 25 lines. Build it with the project and run
+`build/Quickstart`.
+
 ## Building
-Requirements: a C++20 compiler (GCC or Clang), CMake 3.16 or newer and
-[Eigen](https://eigen.tuxfamily.org) 3.3 or newer (the git submodule, or a
-system installation when the submodule is not checked out).
+Requirements: a C++20 compiler (GCC or Clang) and CMake 3.18 or newer.
+[Eigen](https://eigen.tuxfamily.org) 3.3 or newer is used if installed;
+otherwise CMake downloads Eigen 3.4.0 while configuring.
 
 ```sh
 git clone https://github.com/mo42/RLEval.git && cd RLEval
-git submodule update --init
 cmake -S . -B build
 cmake --build build
 ctest --test-dir build
@@ -61,8 +82,22 @@ python3 site/build.py                  # writes the static page to site/dist/
 separate seeds, then evaluates the best setting on fresh seeds, prints a
 summary and writes every result as JSON. Options: `--seeds`, `--updates`,
 `--eval-episodes`, `--tuning-seeds`, `--threads`, `--bootstrap`, `--out` and
-`--quick` for a fast smoke run (about 20 s). Results are deterministic for a given
-configuration, independent of the number of threads.
+`--quick` for a fast smoke run (about 20 s). Results are deterministic for a
+given configuration, independent of the number of threads.
+
+## Results page
+`site/build.py` turns `results.json` into a static page with learning
+curves, per-seed results, animations of trained policies and the tuning
+grids; every claim on it is computed from the data. Open
+`site/dist/index.html` directly in a browser, or serve the folder:
+
+```sh
+python3 -m http.server -d site/dist 8000   # http://localhost:8000
+```
+
+To publish it, upload the contents of `site/dist/` to any static host; the
+page uses relative paths and makes no requests to other servers. The page
+is generated, so `site/dist/` is not under version control.
 
 ## Library
 ```
@@ -75,6 +110,8 @@ include/rleval/
   Benchmark.h   parallel runs, reference returns, normalisation
   Statistics.h  IQM, bootstrap intervals, profiles, P(improvement)
 apps/rleval.cpp the benchmark
+examples/       a quickstart, including a world of your own
+tests/          unit tests (ctest)
 site/           results page: template.html, style.css, app.js, fonts/
                 and build.py, which writes the deployable site/dist/
 ```
